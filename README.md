@@ -2,6 +2,8 @@
 
 Ride a bicycle, a scooter or a motorbike through HITEC City, Mindspace, Knowledge City and over the Durgam Cheruvu cable bridge. It runs in your browser, with nothing to install.
 
+**The goal: the whole of Hyderabad.** Today the game covers about 22 square kilometres in the west of the city. No single person can build the rest, and that is why this project is open source: with everybody's effort, area by area, until one day you can ride through all of it.
+
 **[Play it](https://ride-hyderabad.pages.dev)** (best on a computer)
 
 [![check](https://github.com/Saimanish123/ride-hyderabad/actions/workflows/check.yml/badge.svg)](https://github.com/Saimanish123/ride-hyderabad/actions/workflows/check.yml)
@@ -63,7 +65,13 @@ Read [docs/CONTRACTS.md](docs/CONTRACTS.md) before changing code: coordinates, f
 
 ## Help
 
-You do not have to write code. If you know these streets, tell us what is wrong: a missing speed breaker, a wrong shop name, a line of Telugu that nobody would say. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/OPEN-WORK.md](docs/OPEN-WORK.md) lists what is waiting.
+Most wanted:
+
+- **More of Hyderabad:** the next area beyond HITEC City, and then the next
+- **A faster game:** smoother frames, shorter loading, less memory, above all on phones
+- **More side quests and fun things to do**
+
+You do not have to write code: ideas, photos you took yourself and knowledge of the streets help too. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/OPEN-WORK.md](docs/OPEN-WORK.md) lists what is waiting.
 
 ## Licence
 

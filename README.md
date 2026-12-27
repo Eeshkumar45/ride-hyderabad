@@ -1,0 +1,74 @@
+# Ride Hyderabad
+
+Ride a bicycle, a scooter or a motorbike through HITEC City, Mindspace, Knowledge City and over the Durgam Cheruvu cable bridge. It runs in your browser, with nothing to install.
+
+**[Play it](https://ride-hyderabad.pages.dev)** (best on a computer)
+
+[![check](https://github.com/Saimanish123/ride-hyderabad/actions/workflows/check.yml/badge.svg)](https://github.com/Saimanish123/ride-hyderabad/actions/workflows/check.yml)
+
+![The road past Inorbit Mall and Knowledge City by day](docs/pictures/inorbit-road.webp)
+
+| | |
+|---|---|
+| ![Riding onto the cable bridge at sunset](docs/pictures/bridge-sunset.webp) | ![The cable bridge lit up over the lake at night](docs/pictures/bridge-night.webp) |
+
+*Pictures are from the game. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*
+
+- About 4.5 by 4.9 km of the real city: some 16,700 buildings, 510 km of lanes and paths, and about 50 places modelled by hand.
+- Traffic that drives on the left, people, metro trains, weather, and a day that passes.
+- Built with [three.js](https://threejs.org) (WebGPU, with WebGL 2 as the fallback) and TypeScript. No ready-made game engine, and no server behind the game.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 24 and about 1 GB of disk. macOS and Linux are the intended systems; on Windows use WSL. So far it has only been developed on a Mac.
+
+```sh
+git clone --depth 1 https://github.com/Saimanish123/ride-hyderabad.git
+cd ride-hyderabad
+npm ci
+npm run dev        # then open http://127.0.0.1:5199
+```
+
+The finished city (`public/world`) is in the repository, so you do not need Python or any map downloads to work on the game.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | the game, from source. Reload the page to see a change |
+| `npm run types` | type check |
+| `npm test` | unit tests, about two minutes. Two are known to fail: [open work](docs/OPEN-WORK.md) |
+| `npm run build` | finished build in `dist/` |
+| `npm run shot -- --ll 17.4305,78.3900,90 --out x.png` | picture at latitude, longitude, heading (dev server must run) |
+| `npm run perf -- --route bridge` | frame times along a route (dev server must run) |
+
+`shot` and `perf` need a browser once: `npx playwright install chromium`.
+
+**Keys:** W, A, S, D ride · V changes the vehicle · F gets off · C camera · M map · T time of day · O photo mode · Esc pause. The menu lists the rest.
+
+**Go anywhere:** add `?ll=17.4305,78.3900,90&hour=18` to the address (latitude, longitude, heading, hour).
+
+## Where things are
+
+| Folder | |
+|---|---|
+| `src/core` | engine, streaming, ground, shared types |
+| `src/landmarks` | one folder for each modelled place ([how to make one](src/landmarks/README.md)) |
+| `src/bike`, `src/traffic`, `src/people`, … | one folder for each system |
+| `public/world` | the baked city. Made by `pipeline/`, never edited by hand |
+| `public/assets` | models, sounds, textures, fonts |
+| `data` | facts and survey data that the bake reads |
+| `docs/research` | where each fact comes from |
+| `credits` | author, source and licence of every third-party file |
+
+Read [docs/CONTRACTS.md](docs/CONTRACTS.md) before changing code: coordinates, file formats, and the time budget of each system.
+
+## Help
+
+You do not have to write code. If you know these streets, tell us what is wrong: a missing speed breaker, a wrong shop name, a line of Telugu that nobody would say. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/OPEN-WORK.md](docs/OPEN-WORK.md) lists what is waiting.
+
+## Licence
+
+The code is under the [GNU AGPL](LICENSE), version 3 or later: use it and change it as you like, but whoever puts a changed version online must offer its source code too. The city data is ODbL, and third-party art keeps its own licence. [LICENSING.md](LICENSING.md) says which is which. **Read it before you reuse anything.**
+
+Buildings, shops and offices carry their real names because the game shows a real place. The names and trademarks belong to their owners. None of them made, sponsored or approved this game. What the drivers and people in the game do and say is invented.
+
+Inspired by [Bike NYC](https://bikenyc.netlify.app).

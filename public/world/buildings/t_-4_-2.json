@@ -1,0 +1,11 @@
+[{"id":"v5798da3ff5","p":[[-806.7,-428.9],[-806.8,-436.5],[-810.4,-436.4],[-810.2,-428.8]],"y":39.92,"h":3.7,"lv":1,"use":"shed","style":"tin_shed","seed":38198,"col":3,"src":"raster"},
+{"id":"w1066029454","p":[[-916.8,-471.4],[-870.2,-466.7],[-870.5,-493.1],[-915.6,-495.1]],"y":40.93,"dy":0.8,"h":19.2,"lv":6,"use":"apartments","style":"apt_balcony","seed":13813,"col":1,"lm":"raidurg-north","src":"laser"},
+{"id":"w1066029455","p":[[-913.6,-499.8],[-872.7,-498.8],[-873.2,-514.1],[-913.6,-515.1]],"y":41.21,"h":18.5,"lv":5,"use":"apartments","style":"apt_balcony","seed":1379,"col":3,"lm":"raidurg-north","src":"laser"},
+{"id":"w1066029456","p":[[-856.8,-468.2],[-835.2,-468],[-835.5,-484],[-856.8,-484.5]],"y":41.23,"h":14.1,"lv":4,"use":"apartments","style":"apt_balcony","seed":21721,"col":4,"lm":"raidurg-north","src":"raster"},
+{"id":"w1066029457","p":[[-856.6,-489.9],[-837.5,-489.4],[-838,-504.5],[-856.1,-504.9]],"y":41.26,"h":14.1,"lv":4,"use":"apartments","style":"apt_balcony","seed":25679,"col":2,"lm":"raidurg-north","src":"raster"},
+{"id":"w1152313456","p":[[-812.5,-399.2],[-796.6,-398.7],[-796.2,-414.4],[-812.1,-414.9]],"y":39.35,"h":22.7,"lv":7,"use":"apartments","style":"apt_balcony","seed":35696,"col":1,"lm":"raidurg-north","src":"raster"},
+{"id":"w1152313457","p":[[-811.4,-378.4],[-795.6,-378],[-795.2,-393.7],[-811,-394.1]],"y":39.12,"h":16.9,"lv":5,"use":"apartments","style":"apt_balcony","seed":48102,"col":0,"lm":"raidurg-north","src":"raster"},
+{"id":"w356541019","p":[[-818,-489.7],[-818,-503.4],[-833.2,-503.4],[-833.2,-489.7]],"y":40.78,"h":13.2,"lv":4,"use":"apartments","style":"apt_balcony","seed":47687,"col":5,"lm":"raidurg-north","src":"raster"},
+{"id":"w356541045","p":[[-782,-417.9],[-766.1,-417.5],[-765.7,-433.1],[-781.6,-433.6]],"y":38.82,"dy":0.8,"h":19.4,"lv":6,"use":"apartments","style":"apt_balcony","seed":553,"col":7,"lm":"raidurg-north","src":"raster"},
+{"id":"w356541049","p":[[-777.6,-473.1],[-765.7,-472.9],[-765.3,-494.3],[-777.2,-494.5]],"y":38.86,"h":15.6,"lv":5,"use":"apartments","style":"apt_balcony","seed":19970,"col":1,"lm":"raidurg-north","src":"raster"},
+{"id":"w356541051","p":[[-833.1,-470.4],[-817,-470.5],[-817.2,-485.2],[-833.3,-485]],"y":40.63,"dy":0.6,"h":15.7,"lv":5,"use":"apartments","style":"apt_balcony","seed":63345,"col":5,"lm":"raidurg-north","src":"raster"}]

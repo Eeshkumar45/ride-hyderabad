@@ -37,11 +37,14 @@ Leave the terminal open and visit [http://127.0.0.1:5199](http://127.0.0.1:5199)
 
 The Windows setup was tested with Node.js 24.22.3 and npm 11.7.0. Some optional tools still require a Unix shell, including the `zsh` script used by `npm run bake`.
 
-The finished city (`public/world`) is in the repository, so you do not need Python or any map downloads to work on the game.
+Start in HITEC City or choose **Pause → Ride → Ride Miyapur** to explore Miyapur. Switching districts loads a new scene and preserves each district’s progress separately. The [Miyapur guide](docs/MIYAPUR.md) covers routes, postcards, cricket, map sources and mobile tests.
+
+Both districts (`public/world` and `public/miyapur`) are in the repository, so you do not need Python or any map downloads to work on the game.
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | the game, from source. Reload the page to see a change |
+| `npm run miyapur` | start the local server and open Miyapur directly |
 | `npm run types` | type check. On Windows, use `npx tsc --noEmit` if the script cannot find the Unix command `nice`. |
 | `npm test` | unit tests, about two minutes. In addition to the [two known failures](docs/OPEN-WORK.md), some tests on Windows build invalid paths with a repeated drive letter, such as `C:\C:\...`. |
 | `npm run build` | finished build in `dist/` |

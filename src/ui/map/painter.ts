@@ -5,7 +5,7 @@ import { tier, weight } from '../places'
 type Ctx2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement
 export interface PackedRoads { xy: Float32Array; off: Uint32Array; rank: Uint8Array; up: Uint8Array; name: Uint16Array; names: string[] }
-export interface Place { id: string; name: string; te?: string; x: number; z: number; r: number; kind: string; /** folders in src/landmarks this name stands for */ lm?: string[]; /** 1: on the map only from closer up */ minor?: number }
+export interface Place { id: string; name: string; te?: string; keywords?: string; x: number; z: number; r: number; kind: string; /** folders in src/landmarks this name stands for */ lm?: string[]; /** 1: on the map only from closer up */ minor?: number }
 export interface Area { name: string; te?: string; x: number; z: number; pull: number; hide?: number }
 export interface MapFile { places: Place[]; areas: Area[]; water: number[][]; parks: number[][]; metro: number[][]; streets: Record<string, string> }
 export interface MapPin { kind: string; id: string; name: string; x: number; z: number; done: boolean }

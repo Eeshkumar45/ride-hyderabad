@@ -1,3 +1,4 @@
+import { free } from './free.ts'
 import { DoubleSide, DirectionalLight, DynamicDrawUsage, GPUTimer, NoToneMapping, PCFShadowMap, PerspectiveCamera, RenderPipeline, Scene, StaticDrawUsage, WebGPURenderer, type PassNode } from 'three/webgpu'
 import { pass, uniform, vec4 } from 'three/tsl'
 import type { Ctx } from './types'
@@ -34,7 +35,7 @@ export class Engine {
     const cut = this.cut = (ctx.params.get('cut') ?? '').split(','); this.shadow = new CityShadow(this.sun, shadowSpec(q.shadow), ctx.quality.level >= 2 && !cut.includes('soft')); this.shadow.env = ctx.env; for (let i = 0; i < 3; i++) if (cut.includes('c' + i)) this.shadow.skip.add(i); if (cut.includes('shadow')) this.sun.castShadow = false; this.env = ctx.env; (this.sun.shadow as any).shadowNode = this.shadow
     const how = ctx.params.get('ao'); if ((how === null ? q.ao : how !== '0') && !cut.includes('ao')) this.ao = new Ao(r, this.camera, ctx.env, ctx.quality, how ?? '')
     if (ctx.params.get('shade') !== '0') around(this.scene, ctx.env, ctx.params.get('shade'))
-    this.scene.matrixWorldAutoUpdate = true; this.build(q.samples, q.bloom && !cut.includes('bloom'))
+    this.scene.matrixWorldAutoUpdate = true; this.brief = ctx.params.get('store') !== '1'; this.build(q.samples, q.bloom && !cut.includes('bloom'))
     if (!cut.includes('lean')) { this.lean(); this.shed() }
     if (ctx.params.get('once') !== '0') this.once()
     try { this.timer = this.backend === 'webgpu' ? new (GPUTimer as any)(r) : null } catch { this.timer = null }
@@ -43,8 +44,11 @@ export class Engine {
   private glow: Glow | null = null
   /** The game lowered its own quality in the ride (Quality.tune): what can go without a new shader. The middle shadow map, 26 to 110 m away, is drawn half as often; no glow at the lowest level. */
   ease(level: number) { for (const c of this.shadow.cs.slice(1)) { const o = c as typeof c & { usual?: number }; o.usual ??= c.every; c.every = level < 2 ? o.usual * 2 : o.usual } if (this.glow) this.glow.off = level < 1 }
+  /** ?store=1 keeps the samples of the picture after the pass, as before 29 December */ private brief = true
   build(samples: number, glow: boolean) {
     this.pipe = new RenderPipeline(this.renderer); const p = this.scenePass = pass(this.scene, this.camera, { samples } as any) as any
+    // The four samples of each pixel are merged when the pass ends and nobody reads them again: not kept, they need no memory at all on chips that draw in tiles (Apple's, and those of phones), 139 MB at 2268x1339. The contact shading reads the depth.
+    if (samples > 1 && this.brief) { p.renderTarget.storeMultisampledColorBuffer = false; if (!this.ao) p.renderTarget.storeMultisampledDepthBuffer = false }
     const c: any = (p as any).getTextureNode('output'); const base = this.ao ? this.ao.over(p, c) : c.rgb, lit = glow ? base.add(((this.glow = new Glow(c)) as any).rgb.mul(this.bloomAmt)) : base; this.pipe.outputNode = vec4(this.cut.includes('film') ? lit.mul(0.25) : develop(lit, this.env.u.exposure), 1) as any
   }
   /** things still being built or compiled beside the ride; pictures wait until it is 0 */ get pending() { return this.jobs + this.making + this.later.size } set pending(n: number) { this.jobs = n - this.making - this.later.size } /** the same without the shaders */ jobs = 0
@@ -122,6 +126,7 @@ export class Engine {
   /**
    * Geometry stays on the GPU once uploaded, so its copy in memory is let go a few seconds later: about 100 MB. Buffers that change, that
    * several geometries share, or whose geometry says userData.keep are left alone. Nobody may read `attribute.array` of a drawn mesh.
+   * userData.own: the maker holds no array of it anywhere else, and geometries that share its buffers are dropped together. Those end at once instead of waiting for a collection, and may be shared.
    */
   private lean() {
     const G = (this.renderer as any)._geometries, A = (this.renderer as any)._attributes; if (!G?.initGeometry || !A?.has) return
@@ -139,7 +144,7 @@ export class Engine {
     const b = (this.renderer as any).backend, up = b.updateTexture.bind(b)
     b.updateTexture = (t: any, o: any) => {
       up(t, o); const i = t.image, pic = typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap; if (!i || !pic && !t.userData?.once) return
-      setTimeout(() => { if (pic) { this.freed += i.width * i.height * 4 / 1e6; i.close() } else if (i.getContext) { this.freed += i.width * i.height * 4 / 1e6; i.width = i.height = 0 } else if (i.data?.length) { this.freed += i.data.byteLength / 1e6; i.data = new i.data.constructor(0) } }, 1000)
+      setTimeout(() => { if (pic) { this.freed += i.width * i.height * 4 / 1e6; i.close() } else if (i.getContext) { this.freed += i.width * i.height * 4 / 1e6; i.width = i.height = 0 } else if (i.data?.length) { this.freed += i.data.byteLength / 1e6; const d = i.data; i.data = new d.constructor(0); free(d) } }, 1000)
     }
   }
   private users = new WeakMap<object, number>()
@@ -148,7 +153,7 @@ export class Engine {
   private releaseOne() {
     const q = this.fresh, f = q[0]; if (!f || performance.now() - f.at < 4000) return; q.shift(); const A = (this.renderer as any)._attributes, g = f.g; if (g.userData.keep) return; let wait = false
     if (!g.boundingSphere && !g.isInstancedBufferGeometry && g.attributes.position?.array?.length) g.computeBoundingSphere() // somebody may ask later
-    for (const b of buffers(g)) { if (!b.array.length || b.usage !== StaticDrawUsage || b.version !== 0 || (this.users.get(b) ?? 0) > 1) continue; if (!A.has(b)) { wait = true; continue } this.freed += b.array.byteLength / 1e6; b.array = new b.array.constructor(0) }
+    for (const b of buffers(g)) { if (!b.array.length || b.usage !== StaticDrawUsage || b.version !== 0 || (this.users.get(b) ?? 0) > 1 && !g.userData.own) continue; if (!A.has(b)) { wait = true; continue } this.freed += b.array.byteLength / 1e6; const a = b.array; b.array = new a.constructor(0); if (g.userData.own) free(a) }
     if (wait && (this.renderer as any)._geometries.has(g)) q.push({ g, at: performance.now() })
   }
   resize(ratio: number) { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(ratio, 3)); this.renderer.setSize(w, h, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }

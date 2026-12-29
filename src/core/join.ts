@@ -1,5 +1,6 @@
 // Puts the tables of the areas together into those of the one map (docs/AREAS.md). HITEC City's lie in public/world, those of the others in public/world/areas/<id>; the game asks for `world/roads.json` as if there were one.
 // Pure code without three.js or DOM: the page, the workers and the tests use the same.
+import { free } from './free.ts'
 import { AREAS } from './geo.ts'
 import { PROP, PROPS, PROP0 } from './kinds.ts'
 import { NODE } from './roads.ts'
@@ -146,12 +147,12 @@ export async function joined(path: string, get: Get): Promise<any> {
 export async function heights(get: Get) {
   const one = async (a: { id: string; box: number[] }) => { const p = inArea('world/height.json', a.id), meta = await get<HeightTable>(p, 'json'); return { meta, h: new Int16Array(await get<ArrayBuffer>(p.replace('height.json', (meta.file as string) ?? 'height.bin'), 'bin')), box: a.box } }
   const [list, around] = await Promise.all([Promise.all(AREAS.map(a => one(a).catch(e => { if (a.id === 'hitec') throw e; console.warn('[map] heights of', a.id, 'are missing:', String(e)); return null }))), (async () => { const meta = await get<HeightTable>('world/around.json', 'json'); return { meta, h: new Int16Array(await get<ArrayBuffer>('world/around.bin', 'bin')) } })().catch(() => null)])
-  return joinHeights(list.filter(a => a) as NonNullable<(typeof list)[number]>[], around)
+  const own = list.filter(a => a) as NonNullable<(typeof list)[number]>[], out = joinHeights(own, around); for (const a of [...own, around]) if (a && a.h !== out.h) free(a.h); return out
 }
 /** Where people come from, for every area but the first, whose table lies in the code (src/people/places.json). */
 export const crowds = (get: Get) => pieces('world/crowd.json', (p, kind) => p === 'world/crowd.json' ? Promise.resolve(null as any) : get(p, kind)).then(l => l.filter(a => a))
 export async function sounds(get: Get) { const [m, g] = await Promise.all([pieces('assets/audio/places.json', get), pieces('assets/audio/places.bin.gz', (p, _k) => get(p, 'bin'))]); return joinSounds(m.flatMap((meta, k) => meta && g[k] ? [{ meta, g: new Uint8Array(g[k]) }] : [])) }
 /** For workers, which fetch by themselves: `url` gives the address of a path, `ready` what came ahead (Assets.handed). */
 export const fetcher = (url: (p: string) => string, open: (b: ArrayBuffer) => Promise<ArrayBuffer>, openJson: (b: ArrayBuffer) => Promise<any>, ready: Record<string, ArrayBuffer> = {}): Get => async (p, kind) => {
-  let b = ready[p]; if (!b) { const r = await fetch(url(p)); if (!r.ok || (r.headers.get('content-type') ?? '').startsWith('text/html')) throw new Error(`${p}: ${r.status}`); b = await r.arrayBuffer() } return kind === 'json' ? openJson(b) : open(b) as any
+  let b = ready[p]; if (!b) { const r = await fetch(url(p)); if (!r.ok || (r.headers.get('content-type') ?? '').startsWith('text/html')) throw new Error(`${p}: ${r.status}`); b = await r.arrayBuffer() } else delete ready[p] /* opening uses it up */; return kind === 'json' ? openJson(b) : open(b) as any
 }

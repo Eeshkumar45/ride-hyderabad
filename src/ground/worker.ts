@@ -12,7 +12,7 @@ const post = (m: any, t: Transferable[] = []) => (self as any).postMessage(m, t)
 async function bin(p: string): Promise<{ buf: ArrayBuffer; bytes: number } | null> {
   for (let k = 0; ; k++) try {
     const r = await fetch(base + dated(p)); if (r.status === 404 || (r.headers.get('content-type') ?? '').startsWith('text/html')) return null; if (!r.ok) throw new Error(p + ' ' + r.status)
-    const b = await r.arrayBuffer(); return { buf: await open(b), bytes: b.byteLength }
+    const b = await r.arrayBuffer(), bytes = b.byteLength; return { buf: await open(b), bytes }
   } catch (e) { if (k >= 3) throw e; await new Promise(f => setTimeout(f, 250 * 2 ** k)) }
 }
 const height = (x: number, z: number) => {
@@ -55,9 +55,10 @@ self.onmessage = async (ev: MessageEvent) => {
   try {
     if (m.t === 'init') {
       base = m.base; synth = m.synth; fit = m.fit; light = m.light; H = m.H; h = m.h; const [, about] = await Promise.all([MeshoptSimplifier.ready, synth ? null : fetch(base + dated('world/height.json')).then(r => r.json()).catch(() => null)]); classes = about?.kerbClass === 1; edges = m.edges; byTile = new Map()
+      // The bridges are made once, out of a quarter of a gigabyte of small things: their helper makes nothing else and is closed afterwards (index.ts).
+      if (m.job === 'decks') { const d = buildDecks(m.decks, m.under, height), out = d.chunks.map(c => ({ mesh: pack(c.mesh), cable: c.cable })); post({ t: 'decks', chunks: out, walls: d.walls, posts: d.posts, lamps: d.lamps, ms: d.ms }, out.flatMap(c => moved(c.mesh))); return }
       edges.forEach((e, id) => { const seen = new Set<string>(); for (const p of e.pts) seen.add(`${Math.floor(p[0] / TILE)}_${Math.floor(p[2] / TILE)}`); for (const k of seen) { const l = byTile.get(k); if (l) l.push(id); else byTile.set(k, [id]) } })
       const n = noiseTexture(); post({ t: 'noise', data: n }, [n.buffer])
-      const d = buildDecks(m.decks, m.under, height), out = d.chunks.map(c => ({ mesh: pack(c.mesh), cable: c.cable })); post({ t: 'decks', chunks: out, walls: d.walls, posts: d.posts, lamps: d.lamps, ms: d.ms }, out.flatMap(c => moved(c.mesh)))
     } else if (m.t === 'tile') await tile(m.i, m.j, m.lod)
   } catch (e) { post({ t: 'error', of: m.t, i: m.i, j: m.j, lod: m.lod, text: String((e as Error)?.stack ?? e) }) }
 }

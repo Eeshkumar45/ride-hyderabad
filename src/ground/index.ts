@@ -41,22 +41,24 @@ const sys: System = {
   async init(ctx) {
     synth = ctx.params.has('synth'); sorted = ctx.params.has('gsort'); { const g = ctx.params.get('ground'), trial = (import.meta.glob<typeof import('./material')>('./material2.ts') as Record<string, (() => Promise<typeof import('./material')>) | undefined>)['./material2.ts'], make2 = trial && g ? (await trial()).groundMaterials : groundMaterials; mats = g === '2' ? make2(ctx) : groundMaterials(ctx)
       if (g === 'both') (window as any).__ground = { mats, add: (gx: string, shipped = false) => { ctx.params.set('gx', gx); const m = (shipped ? groundMaterials : make2)(ctx); ctx.params.delete('gx'); if (noise) m.setNoise(noise); ctx.renderer.copyTextureToTexture(mats.info as any, m.info as any); m.u.info.value = mats.u.info.value; m.full(true); return m }, use: (m: GroundMats | null) => { alt = m; for (const s of slots.values()) if (s.mesh) s.mesh.material = s.have === 0 ? nearOf() : midOf(); for (const c of chunks) c.mesh.material = c.fine || Math.hypot(c.x - ctx.player.x, c.z - ctx.player.z) - c.r < 180 ? deckOf() : midOf() } } }
-    far = new FarGround(ctx, mats); worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'ground' })
+    far = new FarGround(ctx, mats); worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'ground' }); const smith = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'decks' })
     const g = ctx.ground, base = new URL(ctx.assets.url(''), location.href).href, edges = ctx.roads.edges
-    worker.onmessage = ev => {
+    smith.onmessage = worker.onmessage = ev => {
       const m = ev.data
       if (m.t === 'noise') { noise = m.data; mats.setNoise(m.data) } else if (m.t === 'decks') {
+        smith.terminate()
         for (const c of m.chunks) { const k = make(c.mesh, c.cable ? 'deck detail' : 'deck', true, true); if (!c.cable) { k.castShadow = true; k.layers.enable(LAYER.SHADOW_NEAR); k.layers.enable(LAYER.SHADOW_FAR) } k.visible = !c.cable; ctx.scene.add(k); const q = c.mesh.sphere; chunks.push({ mesh: k, fine: c.cable, x: q[0], z: q[2], r: q[3] }) }
         ctx.solids.begin('ground:decks'); const w = m.walls; for (let k = 0; k < w.length; k += 6) ctx.solids.addWall(w[k], w[k + 1], w[k + 2], w[k + 3], w[k + 4], w[k + 5]); const p = m.posts; for (let k = 0; k < p.length; k += 5) ctx.solids.addCircle(p[k], p[k + 1], p[k + 2], p[k + 3], p[k + 4]); ctx.solids.end()
         for (const f of waiting) f(); waiting.length = 0
       } else if (m.t === 'tile') { m.key = `${m.i}_${m.j}`; ctx.assets.bytes += m.bytes; loadMs += m.load; buildMs += m.build; built++; if (performance.now() - lastUpdate > 80) apply(m, ctx); else queue.push(m) }
-      else if (m.t === 'error') { console.error('[ground worker]', m.of, m.i, m.j, m.text); const s = slots.get(`${m.i}_${m.j}`); if (s) settle(s); if (m.of === 'init') { for (const f of waiting) f(); waiting.length = 0 } }
+      else if (m.t === 'error') { console.error('[ground worker]', m.of, m.i, m.j, m.text); const s = slots.get(`${m.i}_${m.j}`); if (s) settle(s); if (m.of === 'init') { smith.terminate(); for (const f of waiting) f(); waiting.length = 0 } }
     }
-    worker.onerror = e => { console.error('[ground worker]', e.message); for (const f of waiting) f(); waiting.length = 0; for (const s of slots.values()) settle(s) }
+    smith.onerror = worker.onerror = e => { console.error('[ground worker]', e.message); for (const f of waiting) f(); waiting.length = 0; for (const s of slots.values()) settle(s) }
     ctx.assets.json('world/water.json').then((b: { y: number; rings: [number, number][][] }[]) => { shores = b.flatMap(q => { const a = q.rings[0]; if (!a) return []; const x = a.map(p => p[0]), z = a.map(p => p[1]); return [[Math.min(...x) - 15, Math.min(...z) - 15, Math.max(...x) + 15, Math.max(...z) + 15, q.y]] }); shoreAt(ctx.player.x, ctx.player.z) }).catch(() => {}) // without the file the shores are dry ground
-    const flatEdges = edges.map(e => ({ pts: e.pts, w: e.w, cls: e.cls, surf: e.surf ?? 1, oneway: e.oneway, flat: !e.bridge && !e.tunnel && !(e.layer > 0), a: e.a, b: e.b, tone: toneOf(e) })), h = g.h.slice()
+    const flatEdges = edges.map(e => ({ pts: e.pts, w: e.w, cls: e.cls, surf: e.surf ?? 1, oneway: e.oneway, flat: !e.bridge && !e.tunnel && !(e.layer > 0), a: e.a, b: e.b, tone: toneOf(e) })), h = g.h.slice(), H = { x0: g.x0, z0: g.z0, nx: g.nx, nz: g.nz, step: g.step }
     const ready = new Promise<void>(r => waiting.push(r))
-    worker.postMessage({ t: 'init', base, synth, fit: ctx.params.has('fit') /* near ground follows the grid that feet stand on: a trial until it was seen and timed */, light: (ctx.params.get('gx') ?? '').split('-').includes('aerial'), H: { x0: g.x0, z0: g.z0, nx: g.nx, nz: g.nz, step: g.step }, h, edges: flatEdges, decks: synth ? [] : withRoads(g.decks, edges), under: flatEdges.filter(e => e.flat && e.cls !== 'foot') }, [h.buffer])
+    worker.postMessage({ t: 'init', base, synth, fit: ctx.params.has('fit') /* near ground follows the grid that feet stand on: a trial until it was seen and timed */, light: (ctx.params.get('gx') ?? '').split('-').includes('aerial'), H, h, edges: flatEdges }, [h.buffer])
+    smith.postMessage({ t: 'init', job: 'decks', base, synth, H, h: g.h, decks: synth ? [] : withRoads(g.decks, edges), under: flatEdges.filter(e => e.flat && e.cls !== 'foot') })
     // Texture arrays: core/mats.ts loads them. The road wants its first part (asphalt, pavers, kerbs) in the first picture; the rest may come later (standin.ts).
     const M = ctx.mats as any; mats.full(false)
     if (M.ready && typeof M.attach === 'function') { const t0 = performance.now(); while (!M.ready.value && ctx.assets.pending > 0 && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 25)) }

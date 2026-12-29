@@ -1,6 +1,7 @@
 // Puts the tables of the areas together into those of the one map (docs/AREAS.md). HITEC City's lie in public/world, those of the others in public/world/areas/<id>; the game asks for `world/roads.json` as if there were one.
 // Pure code without three.js or DOM: the page, the workers and the tests use the same.
 import { free } from './free.ts'
+import { forAll } from './tidy.ts'
 import { AREAS } from './geo.ts'
 import { PROP, PROPS, PROP0 } from './kinds.ts'
 import { NODE } from './roads.ts'
@@ -38,7 +39,7 @@ export function joinHeights(list: { meta: HeightTable; h: Int16Array; box: numbe
   const step = list[0].meta.step, zones = list.filter(a => !a.meta.waters?.length && a.meta.lakeY !== undefined).map(a => [...a.box, a.meta.lakeY!]), waters = list.flatMap(a => a.meta.waters ?? [])
   if (list.length === 1) return { meta: { ...list[0].meta, zones: [] }, h: list[0].h }
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const { meta: m } of list) { if (m.step !== step || (m.x0 / step) % 1 || (m.z0 / step) % 1) throw new Error('the height lattices of the areas do not fall together'); x0 = Math.min(x0, m.x0); z0 = Math.min(z0, m.z0); x1 = Math.max(x1, m.x0 + (m.nx - 1) * step); z1 = Math.max(z1, m.z0 + (m.nz - 1) * step) }
-  const nx = (x1 - x0) / step + 1, nz = (z1 - z0) / step + 1, h = new Int16Array(nx * nz), known = new Uint8Array(nx * nz)
+  const nx = (x1 - x0) / step + 1, nz = (z1 - z0) / step + 1, h = forAll(nx * nz), known = new Uint8Array(nx * nz)
   for (const { meta: m, h: a } of list) { const i = (m.x0 - x0) / step, j = (m.z0 - z0) / step; for (let v = 0; v < m.nz; v++) { const at = (j + v) * nx + i; h.set(a.subarray(v * m.nx, (v + 1) * m.nx), at); known.fill(1, at, at + m.nx) } }
   if (around) { const m = around.meta, a = around.h, k = step / m.step; for (let v = 0, o = 0; v < nz; v++) { const w = Math.min(m.nz - 1.001, Math.max(0, (z0 - m.z0) / m.step + v * k)), r = w | 0, f = w - r; for (let u = 0; u < nx; u++, o++) if (!known[o]) { const s = Math.min(m.nx - 1.001, Math.max(0, (x0 - m.x0) / m.step + u * k)), q = s | 0, e = s - q, p = r * m.nx + q; h[o] = Math.round((a[p] * (1 - e) + a[p + 1] * e) * (1 - f) + (a[p + m.nx] * (1 - e) + a[p + m.nx + 1] * e) * f) } } }
   else for (let v = 0; v < nz; v++) { let last = -1; for (let u = 0; u < nx; u++) { const o = v * nx + u; if (known[o]) { if (last < 0) h.fill(h[o], v * nx, o); last = o } else if (last >= 0) h[o] = h[last] } }

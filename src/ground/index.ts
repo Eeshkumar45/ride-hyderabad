@@ -1,3 +1,4 @@
+import { isShared } from '../core/tidy.ts'
 import { Box2, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, Mesh, NoColorSpace, RGBAFormat, Sphere, UnsignedByteType, Vector2, Vector3 } from 'three/webgpu'
 import { LAYER, type Ctx, type System } from '../core/types'
 import { groundMaterials, type GroundMats } from './material'
@@ -55,9 +56,9 @@ const sys: System = {
     }
     smith.onerror = worker.onerror = e => { console.error('[ground worker]', e.message); for (const f of waiting) f(); waiting.length = 0; for (const s of slots.values()) settle(s) }
     ctx.assets.json('world/water.json').then((b: { y: number; rings: [number, number][][] }[]) => { shores = b.flatMap(q => { const a = q.rings[0]; if (!a) return []; const x = a.map(p => p[0]), z = a.map(p => p[1]); return [[Math.min(...x) - 15, Math.min(...z) - 15, Math.max(...x) + 15, Math.max(...z) + 15, q.y]] }); shoreAt(ctx.player.x, ctx.player.z) }).catch(() => {}) // without the file the shores are dry ground
-    const flatEdges = edges.map(e => ({ pts: e.pts, w: e.w, cls: e.cls, surf: e.surf ?? 1, oneway: e.oneway, flat: !e.bridge && !e.tunnel && !(e.layer > 0), a: e.a, b: e.b, tone: toneOf(e) })), h = g.h.slice(), H = { x0: g.x0, z0: g.z0, nx: g.nx, nz: g.nz, step: g.step }
+    const flatEdges = edges.map(e => ({ pts: e.pts, w: e.w, cls: e.cls, surf: e.surf ?? 1, oneway: e.oneway, flat: !e.bridge && !e.tunnel && !(e.layer > 0), a: e.a, b: e.b, tone: toneOf(e) })), h = isShared(g.h) ? g.h : g.h.slice(), H = { x0: g.x0, z0: g.z0, nx: g.nx, nz: g.nz, step: g.step }
     const ready = new Promise<void>(r => waiting.push(r))
-    worker.postMessage({ t: 'init', base, synth, fit: ctx.params.has('fit') /* near ground follows the grid that feet stand on: a trial until it was seen and timed */, light: (ctx.params.get('gx') ?? '').split('-').includes('aerial'), H, h, edges: flatEdges }, [h.buffer])
+    worker.postMessage({ t: 'init', base, synth, fit: ctx.params.has('fit') /* near ground follows the grid that feet stand on: a trial until it was seen and timed */, light: (ctx.params.get('gx') ?? '').split('-').includes('aerial'), H, h, edges: flatEdges }, isShared(h) ? [] : [h.buffer])
     smith.postMessage({ t: 'init', job: 'decks', base, synth, H, h: g.h, decks: synth ? [] : withRoads(g.decks, edges), under: flatEdges.filter(e => e.flat && e.cls !== 'foot') })
     // Texture arrays: core/mats.ts loads them. The road wants its first part (asphalt, pavers, kerbs) in the first picture; the rest may come later (standin.ts).
     const M = ctx.mats as any; mats.full(false)

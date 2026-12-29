@@ -1,5 +1,7 @@
 import { free } from './free.ts'
+import { Shaders } from './shaders.ts'
 import { Squeeze } from './squeeze.ts'
+import { Tidy } from './tidy.ts'
 import { DoubleSide, DirectionalLight, DynamicDrawUsage, GPUTimer, NoToneMapping, PCFShadowMap, PerspectiveCamera, RenderPipeline, Scene, StaticDrawUsage, WebGPURenderer, type PassNode } from 'three/webgpu'
 import { pass, uniform, vec4 } from 'three/tsl'
 import type { Ctx } from './types'
@@ -23,13 +25,14 @@ export class Engine {
   /** told when the chip is gone or has no room left (rescue.ts) */ chipLost: (why: string) => void = () => {}
   renderer!: WebGPURenderer; scene = new Scene(); camera = new PerspectiveCamera(68, 1, 0.1, 7000); sun = new DirectionalLight(0xffffff, 3); shadow!: CityShadow
   pipe!: RenderPipeline; scenePass!: PassNode; bloomAmt = uniform(0); backend = ''; /** median of the newest 31 measurements: loading spikes leave no trace */ gpuMs = 0; /** newest single measurement */ gpuLast = 0; private gpuRing = new Float32Array(31); private gpuN = 0; cpuMs = 0; private timer: any = null; private timing = false; canvas: HTMLCanvasElement; film = film; /** parts switched off with ?cut=a,b for measuring */ cut: string[] = []; private env!: Ctx['env']; private fresh: { g: any; at: number }[] = []; /** megabytes of geometry let go after upload */ freed = 0; /** drawn again after that, a fault of whoever drew it */ lost: string[] = []
-  /** packs pictures on the chip while the game runs */ squeeze: Squeeze | null = null
+  /** packs pictures on the chip while the game runs */ squeeze: Squeeze | null = null; /** lets go of shader modules that are no longer needed */ shaders: Shaders | null = null; /** asks the browser to clear up after the start */ tidy: Tidy | null = null
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; running.engine = this }
   async init(ctx: Omit<Ctx, 'renderer'> & { renderer?: WebGPURenderer }) {
     const gl = ctx.params.has('gl'), q = ctx.quality.p; if (ctx.params.get('typed') !== '0') typedNumbers() // for Firefox; ?typed=0 without
     const r = this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, reversedDepthBuffer: true, powerPreference: 'high-performance', forceWebGL: gl, alpha: false } as any)
     const gone = r.onDeviceLost.bind(r), wrong = r.onError.bind(r); r.onDeviceLost = (i: any) => { gone(i); this.chipLost(`${i.api} device lost: ${i.message}`) }; r.onError = (i: any) => { wrong(i); if (/OutOfMemory/i.test(i.type)) this.chipLost(`${i.api} out of memory: ${i.message}`) }
     await r.init(); this.backend = (r.backend as any).isWebGPUBackend ? 'webgpu' : 'webgl2'
+    this.tidy = new Tidy(ctx.params.get('tidy') !== '0'); if (ctx.params.get('modules') !== '1') this.shaders = new Shaders(r.backend)
     if (ctx.params.get('beside') !== '0') this.compileBeside(); this.few = this.beside && this.backend === 'webgpu' && ctx.params.get('few') !== '0'; this.flat = this.beside && ctx.params.get('few') === '1'
     r.toneMapping = NoToneMapping; (r as any).dithering = true // the film curve is in sky/tone.ts, applied once to the finished picture
     r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false
@@ -164,7 +167,7 @@ export class Engine {
     this.shadow.eye.copy(ctx.camera.position); const d = ctx.camera.matrixWorld.elements; this.shadow.heading = Math.atan2(-d[8], d[10]); this.bloomAmt.value = this.glow?.off ? 0 : 0.25 + 0.75 * e.night; film.contrast.value = 1.24 - 0.14 * e.night; film.colour.value = 1.32 - 0.2 * e.night
     this.renderer.info.reset(); const t = this.timer && !this.timing && ctx.frame % 4 === 0; if (t) try { this.timer.begin() } catch { this.timer = null }
     for (let i = 0; i < e.before.length; i++) e.before[i]()
-    this.squeeze?.tick(); this.pipe.render(); this.release()
+    this.squeeze?.tick(); this.shaders?.tick(this.first || this.making > 0); this.tidy?.tick(this.first || this.making > 0 || !!this.squeeze?.left || !!this.shaders?.held); this.pipe.render(); this.release()
     if (t && this.timer) { this.timing = true; Promise.resolve(this.timer.end()).then((v: any) => { const ms = v?.delta ?? 0; if (ms > 0) { this.gpuLast = ms; this.gpuRing[this.gpuN++ % 31] = ms; const n = Math.min(this.gpuN, 31); this.gpuMs = this.gpuRing.slice(0, n).sort()[n >> 1] } this.timing = false }, () => { this.timer = null; this.timing = false }) }
   }
 }

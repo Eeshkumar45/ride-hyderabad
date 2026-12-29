@@ -5,8 +5,8 @@ import { cellHash } from './plan.ts'
 import type { Trade } from './styles.ts'
 export const AW = 4096, FIXED = 2048, BIG_COLS = 10, BIG_ROWS = 18, BIG = BIG_COLS * BIG_ROWS, SW = 16, SMALL_ROWS = 5, BW = 384, BH = 96
 /** Real names lie below the fixed part, plain, one in the red channel and one in the green of each cell: fronts and buildings in cells of
- *  320 x 80, lines of tenant boards in cells of 256 x 64. The texture grows by the row, up to MAX_H. */
-export const MAX_H = 5120, atlas = { h: FIXED, big: 0 }
+ *  320 x 80, lines of tenant boards in cells of 256 x 64. The texture grows by the row, up to MAX_H, the most that every chip with WebGPU takes. */
+export const MAX_H = 8192, atlas = { h: FIXED, big: 0 }
 export interface RealCell { x: number; y: number; w: number; h: number; ch: 1 | 2 }
 export const realCell = (i: number): RealCell | null => {
   const rows = Math.ceil(atlas.big / 24), s = i >= atlas.big, k = s ? i - atlas.big : i, c = k >> 1, n = s ? 16 : 12, w = s ? 256 : 320, h = s ? 64 : 80, y = FIXED + (s ? rows * 80 : 0) + Math.floor(c / n) * h

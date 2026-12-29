@@ -1,4 +1,5 @@
 import { free } from './free.ts'
+import { Squeeze } from './squeeze.ts'
 import { DoubleSide, DirectionalLight, DynamicDrawUsage, GPUTimer, NoToneMapping, PCFShadowMap, PerspectiveCamera, RenderPipeline, Scene, StaticDrawUsage, WebGPURenderer, type PassNode } from 'three/webgpu'
 import { pass, uniform, vec4 } from 'three/tsl'
 import type { Ctx } from './types'
@@ -22,6 +23,7 @@ export class Engine {
   /** told when the chip is gone or has no room left (rescue.ts) */ chipLost: (why: string) => void = () => {}
   renderer!: WebGPURenderer; scene = new Scene(); camera = new PerspectiveCamera(68, 1, 0.1, 7000); sun = new DirectionalLight(0xffffff, 3); shadow!: CityShadow
   pipe!: RenderPipeline; scenePass!: PassNode; bloomAmt = uniform(0); backend = ''; /** median of the newest 31 measurements: loading spikes leave no trace */ gpuMs = 0; /** newest single measurement */ gpuLast = 0; private gpuRing = new Float32Array(31); private gpuN = 0; cpuMs = 0; private timer: any = null; private timing = false; canvas: HTMLCanvasElement; film = film; /** parts switched off with ?cut=a,b for measuring */ cut: string[] = []; private env!: Ctx['env']; private fresh: { g: any; at: number }[] = []; /** megabytes of geometry let go after upload */ freed = 0; /** drawn again after that, a fault of whoever drew it */ lost: string[] = []
+  /** packs pictures on the chip while the game runs */ squeeze: Squeeze | null = null
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; running.engine = this }
   async init(ctx: Omit<Ctx, 'renderer'> & { renderer?: WebGPURenderer }) {
     const gl = ctx.params.has('gl'), q = ctx.quality.p; if (ctx.params.get('typed') !== '0') typedNumbers() // for Firefox; ?typed=0 without
@@ -36,7 +38,7 @@ export class Engine {
     const how = ctx.params.get('ao'); if ((how === null ? q.ao : how !== '0') && !cut.includes('ao')) this.ao = new Ao(r, this.camera, ctx.env, ctx.quality, how ?? '')
     if (ctx.params.get('shade') !== '0') around(this.scene, ctx.env, ctx.params.get('shade'))
     this.scene.matrixWorldAutoUpdate = true; this.brief = ctx.params.get('store') !== '1'; this.build(q.samples, q.bloom && !cut.includes('bloom'))
-    if (!cut.includes('lean')) { this.lean(); this.shed() }
+    this.squeeze = new Squeeze(r, ctx.params.get('squeeze') !== '0' && !cut.includes('lean')); if (!cut.includes('lean')) { this.lean(); this.shed() }
     if (ctx.params.get('once') !== '0') this.once()
     try { this.timer = this.backend === 'webgpu' ? new (GPUTimer as any)(r) : null } catch { this.timer = null }
     this.resize(ctx.quality.p.pixelRatio * ctx.quality.scale)
@@ -143,7 +145,7 @@ export class Engine {
   private shed() {
     const b = (this.renderer as any).backend, up = b.updateTexture.bind(b)
     b.updateTexture = (t: any, o: any) => {
-      up(t, o); const i = t.image, pic = typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap; if (!i || !pic && !t.userData?.once) return
+      up(t, o); this.squeeze?.add(t); const i = t.image, pic = typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap; if (!i || !pic && !t.userData?.once) return
       setTimeout(() => { if (pic) { this.freed += i.width * i.height * 4 / 1e6; i.close() } else if (i.getContext) { this.freed += i.width * i.height * 4 / 1e6; i.width = i.height = 0 } else if (i.data?.length) { this.freed += i.data.byteLength / 1e6; const d = i.data; i.data = new d.constructor(0); free(d) } }, 1000)
     }
   }
@@ -162,7 +164,7 @@ export class Engine {
     this.shadow.eye.copy(ctx.camera.position); const d = ctx.camera.matrixWorld.elements; this.shadow.heading = Math.atan2(-d[8], d[10]); this.bloomAmt.value = this.glow?.off ? 0 : 0.25 + 0.75 * e.night; film.contrast.value = 1.24 - 0.14 * e.night; film.colour.value = 1.32 - 0.2 * e.night
     this.renderer.info.reset(); const t = this.timer && !this.timing && ctx.frame % 4 === 0; if (t) try { this.timer.begin() } catch { this.timer = null }
     for (let i = 0; i < e.before.length; i++) e.before[i]()
-    this.pipe.render(); this.release()
+    this.squeeze?.tick(); this.pipe.render(); this.release()
     if (t && this.timer) { this.timing = true; Promise.resolve(this.timer.end()).then((v: any) => { const ms = v?.delta ?? 0; if (ms > 0) { this.gpuLast = ms; this.gpuRing[this.gpuN++ % 31] = ms; const n = Math.min(this.gpuN, 31); this.gpuMs = this.gpuRing.slice(0, n).sort()[n >> 1] } this.timing = false }, () => { this.timer = null; this.timing = false }) }
   }
 }

@@ -132,7 +132,7 @@ function addSolids(ctx: Ctx, n: number) {
 
 /** The lettering arrives while the city is still being built; every material that shows boards then reads the new texture. */
 function setLetters(l: Letters) {
-  const t = new DataTexture(l.data, l.w, l.h, RGFormat); t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.unpackAlignment = 2; t.needsUpdate = true; t.userData.once = true // 40 MB of lettering that nobody reads again once it is on the chip
+  const t = new DataTexture(l.data, l.w, l.h, RGFormat); t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.unpackAlignment = 2; t.needsUpdate = true; t.userData.once = true; t.name = 'signs'; t.userData.squeeze = 'pair' // 40 MB of lettering that nobody reads again once it is on the chip
   S.mats.signNode.value = t; S.mats.signH.value = l.h * 4096 / l.w; S.real = l.real; S.lettersMs = l.ms; if (!l.telugu) console.warn('[build] no Telugu font on this machine: boards are in English only')
 }
 let started = false, rushEnd = 0

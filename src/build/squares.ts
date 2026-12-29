@@ -1,6 +1,7 @@
 // The near houses of a whole city in a few megabytes. Every square of 256 m is a packet with all that its houses need: their records, the neighbours whose walls they look at, the roads they front and
 // the ground they stand on, squeezed. The helper that lives as long as the ride (keep.worker.ts) opens the squares round the rider and nothing else, so what it holds does not grow with the city.
 // A house made from a packet is the same to the last corner as one made from the whole city (tests/build-squares.test.ts).
+import { through } from '../core/fold.ts'
 import { RoadGraph } from '../core/roads.ts'
 import { CELL, City, CNX, CX0, CZ0 } from './plan.ts'
 import type { BuildingRec } from './styles.ts'
@@ -12,7 +13,6 @@ export interface Heights { x0: number; z0: number; nx: number; nz: number; step:
 export interface Packet { key: number; data: Uint8Array }
 interface Head { /** numbers of the records in the whole city, rising: whoever stood first there stands first here */ n: number[]; recs: BuildingRec[]; /** short number of a cell -> places in `recs` of the houses drawn in it */ cells: [number, number[]][]; edges: object[]; /** patch of the ground, in steps of the whole table */ g: [number, number, number, number] | null }
 export const squareOf = (cell: number) => Math.floor((CX0 + (cell % CNX + 0.5) * CELL) / SQUARE) << 16 | Math.floor((CZ0 + (Math.floor(cell / CNX) + 0.5) * CELL) / SQUARE) & 0xffff
-const through = async (b: Uint8Array, s: { readable: ReadableStream; writable: WritableStream }) => new Uint8Array(await new Response(new Blob([b as Uint8Array<ArrayBuffer>]).stream().pipeThrough(s as any)).arrayBuffer())
 
 /** Ground height as every helper reads it, from the whole table or from a patch of it: the sums are the same, only the place in memory differs. */
 export function reader(h: Heights, g: [number, number, number, number] | null = null): (x: number, z: number) => number {
